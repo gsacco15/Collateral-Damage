@@ -16,6 +16,7 @@ interface Shape {
   seams?: boolean; // a canister: the lines it splits along, and what's packed inside
   noFins?: boolean; // spun, not steered
   blades?: boolean; // long blades folded along the body, their edges catching the light
+  boxTail?: boolean; // Little Boy's square box of a tail, in place of fins
 }
 
 const SHAPES: Record<WeaponId, Shape> = {
@@ -29,6 +30,8 @@ const SHAPES: Record<WeaponId, Shape> = {
   // A long, thin tungsten rod, darker paper, with a guidance band and a seeker tip.
   spear: { len: 150, r: 4.5, nose: 30, tail: 6, fin: 9, midFins: true, seeker: true, band: '#6b7280', band2: '#b8483a', paper: ['#dfe2e4', '#b9bec2', '#8f959b'] },
   // A short body with six sword-like blades folded along it.
+  // Little Boy: a fat, blunt olive tube with a square box tail.
+  atomic: { len: 132, r: 17, nose: 12, tail: 26, fin: 0, noFins: true, boxTail: true, band: '#b8483a', paper: ['#c9cbb4', '#a3a68b', '#7e8268'] },
   blades: { len: 100, r: 8, nose: 14, tail: 9, fin: 11, blades: true, seeker: true, band: '#c9a44c', paper: ['#f4f3ee', '#d9d7cf', '#b5b2a7'] },
 };
 
@@ -103,6 +106,14 @@ export function Origami({ id, size = 1, fold = false }: { id: WeaponId; size?: n
       {!s.noFins && <polygon points={pts([[x0 + 2, cy], [x0 - s.fin * 0.5, cy + s.r + s.fin], [x0 + s.tail + 4, cy + s.r * 0.6]])} fill={L} stroke="rgba(60,50,40,0.45)" strokeWidth={0.6} strokeLinejoin="round" />}
       {s.midFins && <polygon points={pts([[xb + s.len * 0.36, cy + s.r * 0.5], [xb + s.len * 0.42, cy + s.r + 8], [xb + s.len * 0.47, cy + s.r * 0.5]])} fill={L} stroke="rgba(60,50,40,0.45)" strokeWidth={0.6} strokeLinejoin="round" />}
       {s.wing && <polygon points={pts([[xb + s.len * 0.25, cy + s.r * 0.4], [xb + s.len * 0.42, cy + s.r + 13], [xb + s.len * 0.5, cy + s.r * 0.4]])} fill={L} stroke="rgba(60,50,40,0.45)" strokeWidth={0.6} strokeLinejoin="round" />}
+      {/* Little Boy's box tail: a square frame round the tail cone, folded from one strip. */}
+      {s.boxTail && (
+        <>
+          <polygon points={pts([[x0 - 6, cy - s.r - 4], [x0 + s.tail - 4, cy - s.r - 4], [x0 + s.tail - 4, cy + s.r + 4], [x0 - 6, cy + s.r + 4]])} fill="none" stroke={D} strokeWidth={3.2} strokeLinejoin="round" />
+          <polygon points={pts([[x0 - 6, cy - s.r - 4], [x0 + s.tail - 4, cy - s.r - 4], [x0 + s.tail - 4, cy + s.r + 4], [x0 - 6, cy + s.r + 4]])} fill="none" stroke="rgba(40,30,20,0.4)" strokeWidth={0.6} strokeLinejoin="round" />
+          <polyline points={pts([[x0 - 6, cy], [x0 + s.tail - 4, cy]])} stroke={M} strokeWidth={1.6} />
+        </>
+      )}
       {/* Creases. */}
       <polyline points={pts([[x0, cy], [xt, cy]])} stroke="rgba(40,30,20,0.35)" strokeWidth={0.6} fill="none" />
       <polyline points={pts([[xb, cy - s.r], [xb, cy + s.r]])} stroke="rgba(40,30,20,0.2)" strokeWidth={0.6} />

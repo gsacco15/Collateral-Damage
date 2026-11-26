@@ -3,7 +3,7 @@
 import { buildingAt, buildingDist, inRect, targetOf, type Building, type Material, type TargetId, type World } from './city';
 import type { Day } from './life';
 
-export type WeaponId = 'large' | 'medium' | 'small' | 'focused' | 'bunker' | 'spear' | 'blades' | 'moab';
+export type WeaponId = 'large' | 'medium' | 'small' | 'focused' | 'bunker' | 'spear' | 'blades' | 'moab' | 'atomic';
 export type FuzeId = 'instant' | 'delay' | 'airburst';
 
 export interface Weapon {
@@ -18,6 +18,7 @@ export interface Weapon {
   mega?: boolean; // the city-flattening one: its own slow, enormous blast, shake and pull-back
   kinetic?: boolean; // no explosive: no fireball, its own settings in place of fuzes
   deep?: boolean; // goes off deep: a huge crater, and rubble thrown high
+  nuke?: boolean; // the atomic bomb: the President's order, the cinematic, and the whole city
 }
 
 // In order of harm: the least first, the biggest last.
@@ -33,8 +34,10 @@ export const WEAPONS: Weapon[] = [
   { id: 'bunker', name: 'Bunker buster (5,000-lb class)', short: 'Bunker buster', blast: 26, frag: 100, cep: 5, deep: true, note: 'A thick steel penetrator that punches through metres of concrete before it goes off. Built for bunkers; in a street it digs a huge crater and throws rubble high into the air.' },
   // An 11-tonne air blast bomb. Illustrative radii: roughly where the pressure wave flattens buildings, and how far debris flies.
   { id: 'moab', name: 'Massive air blast (MOAB class)', short: 'MOAB', blast: 280, frag: 500, cep: 9, special: true, mega: true, note: 'An 11-tonne bomb pushed out of a cargo plane. Used once, on a remote tunnel complex. Never in a city: this is why.' },
+  // Little Boy: about 15 kilotons. Illustrative radii again, but the real one flattened about 1.6 km around it; this whole city is 1 km across.
+  { id: 'atomic', name: 'Atomic bomb (Little Boy)', short: 'Little Boy', blast: 900, frag: 1500, cep: 120, special: true, mega: true, nuke: true, note: 'About 15 kilotons: well over a thousand MOABs. Used on a city once, Hiroshima, 6 August 1945, dropped from the Enola Gay. About 70,000 people died that day, and about 140,000 by the end of the year. Only the President can order it.' },
 ];
-/** The weapons Jev may choose from. The special ones (blades, spear, MOAB) are only ever picked by hand. */
+/** The weapons Jev may choose from. The special ones (blades, spear, MOAB, Little Boy) are only ever picked by hand. */
 export const SEARCH_WEAPONS = WEAPONS.filter((w) => !w.special);
 export const weapon = (id: WeaponId) => WEAPONS.find((w) => w.id === id)!;
 
@@ -55,6 +58,11 @@ const MODES: Partial<Record<WeaponId, Record<FuzeId, { name: string; note: strin
     instant: { name: 'Straight down', note: 'Comes down near vertical and shatters on the roof: splinters fly out low across the street.' },
     delay: { name: 'Through the floors', note: 'Punches down through every floor before it breaks up. The building takes it; the street far less.' },
     airburst: { name: 'Flechettes', note: 'Breaks open high up into thousands of steel darts, raining down over a wide patch. Walls and roofs stop them; the open does not.' },
+  },
+  atomic: {
+    instant: { name: 'Ground burst', note: 'Goes off on the ground: a smaller circle of total destruction, a deep crater, and fallout carried downwind for days.' },
+    delay: { name: 'Low airburst', note: 'Goes off a few hundred metres up: the pressure wave reaches further across the city.' },
+    airburst: { name: 'High airburst (580 m)', note: 'As at Hiroshima: 580 metres up, for the widest circle of heat and blast. Nowhere in this city is outside it.' },
   },
   blades: {
     instant: { name: 'Blades out', note: 'Six blades swing out just before it lands. Whoever is under it; almost no one else.' },
@@ -86,6 +94,7 @@ export interface Effect {
   fragP: number; // peak chance of harm from fragments, in the open
   shieldPow: number; // < 1: walls and roofs protect less (airburst)
   z: number; // detonation height, metres
+  round?: boolean; // the same in every direction (the atomic bomb): no lean along the approach
 }
 
 /** Where it goes off and how hard, given what it hits. */
@@ -96,6 +105,11 @@ export function effect(plan: Plan, hit: { h: number } | null): Effect {
     if (plan.fuze === 'delay') return hit ? { blast: 7, frag: 12, fragP: 0.25, shieldPow: 1, z: Math.max(0.5, base - 6) } : { blast: 4, frag: 18, fragP: 0.35, shieldPow: 1, z: 0 };
     if (plan.fuze === 'airburst') return { blast: 1.5, frag: 55, fragP: 0.5, shieldPow: 0.6, z: base + 25 };
     return { blast: w.blast, frag: w.frag, fragP: 0.45, shieldPow: 1, z: base };
+  }
+  if (w.nuke) {
+    if (plan.fuze === 'instant') return { blast: w.blast * 0.75, frag: w.frag * 0.7, fragP: 0.9, shieldPow: 0.5, z: base, round: true };
+    if (plan.fuze === 'delay') return { blast: w.blast * 0.9, frag: w.frag * 0.85, fragP: 0.92, shieldPow: 0.4, z: base + 25, round: true };
+    return { blast: w.blast, frag: w.frag, fragP: 0.95, shieldPow: 0.35, z: base + 60, round: true };
   }
   if (w.id === 'blades') {
     if (plan.fuze === 'delay') return { blast: 1, frag: 1.2, fragP: 0.2, shieldPow: 1, z: base };
@@ -135,7 +149,7 @@ export function harm(heading: number, fuzeId: FuzeId, e: Effect, ix: number, iy:
   if (d < rb * 0.8) pb = 0.95;
   else if (d < rb * 1.25) pb = (0.95 * (rb * 1.25 - d)) / (rb * 0.45);
   let pf = 0;
-  const g = lobe(heading, dx, dy);
+  const g = e.round ? 1 : lobe(heading, dx, dy);
   const reach = e.frag * (0.55 + 0.45 * g);
   if (d < reach && occl > 0) {
     const s = shield >= 1 || sameBuilding ? 1 : Math.pow(shield, e.shieldPow);

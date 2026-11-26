@@ -1925,13 +1925,14 @@ export class Model3D {
     const ux = Math.sin(h);
     const uy = -Math.cos(h);
     const pt = t / IMPACT_AT;
-    this.plane.visible = pt < 2.2;
+    const cine = !!weapon(s.plan.weapon).nuke; // the atomic bomb's flight is the cinematic's
+    this.plane.visible = !cine && pt < 2.2;
     if (this.plane.visible) {
       const along = (pt - 0.72) * 280;
       this.plane.position.set(o.ix + ux * along, 100, o.iy + uy * along);
       this.plane.rotation.set(0, -h, 0);
     }
-    this.bomb.visible = pt > 0.25 && pt < 1;
+    this.bomb.visible = !cine && pt > 0.25 && pt < 1;
     if (this.bomb.visible) {
       const k = (pt - 0.25) / 0.75;
       const along = -(1 - k) * 120;
@@ -2069,12 +2070,12 @@ export class Model3D {
     const now = performance.now();
     // The fireball and the pressure ring, sized like the flat map's: the gap between bombs is plain to see.
     // The spear and the blades carry no explosive: a white-hot spark and a dust ring, no fireball.
-    const size = mega ? 150 : w.kinetic ? (w.id === 'spear' ? 3 : 1) : 0.6 * 13 * (w.blast / 13) ** 1.45;
+    const size = w.nuke ? 360 : mega ? 150 : w.kinetic ? (w.id === 'spear' ? 3 : 1) : 0.6 * 13 * (w.blast / 13) ** 1.45;
     if (w.id === 'spear') this.fireball(o.ix, o.iy, now, 0.35, 3);
     else if (!w.kinetic) this.fireball(o.ix, o.iy, now, mega ? 3.2 : 0.9 + size / 30, size);
-    this.wave(now, mega ? 5.5 : w.kinetic ? 0.7 : 1.3, mega ? 700 : w.kinetic ? (w.id === 'spear' ? 30 : 6) : size * 3);
-    this.flashPower = mega ? 60000 : w.kinetic ? (w.id === 'spear' ? 900 : 0) : 1100 * (size / 8) ** 1.2;
-    this.flash.distance = mega ? 2600 : Math.max(180, size * 10);
+    this.wave(now, w.nuke ? 8 : mega ? 5.5 : w.kinetic ? 0.7 : 1.3, w.nuke ? 1800 : mega ? 700 : w.kinetic ? (w.id === 'spear' ? 30 : 6) : size * 3);
+    this.flashPower = w.nuke ? 200000 : mega ? 60000 : w.kinetic ? (w.id === 'spear' ? 900 : 0) : 1100 * (size / 8) ** 1.2;
+    this.flash.distance = w.nuke ? 6000 : mega ? 2600 : Math.max(180, size * 10);
     if (w.kinetic) this.smokeAt = null; // nothing burns
     const puff = (x: number, y: number, z: number, shade: number, v: THREE.Vector3, delay: number, grow: number, size: number) => {
       const geo = new THREE.IcosahedronGeometry(size, 1);
@@ -2125,23 +2126,25 @@ export class Model3D {
         this.scraps.push({ m, v: new THREE.Vector3(Math.cos(a) * (3 + r() * 12), 30 + r() * 40, Math.sin(a) * (3 + r() * 12)), spin: new THREE.Vector3(r() * 6, r() * 6, 0) });
       }
     }
-    for (let i = 0; i < (w.kinetic ? (w.id === 'spear' ? 10 : 3) : 16 + Math.round(e.blast)); i++) {
+    for (let i = 0; i < (w.kinetic ? (w.id === 'spear' ? 10 : 3) : Math.min(320, 16 + Math.round(e.blast))); i++) {
       const a = r() * Math.PI * 2;
       const d = r() * e.blast * 0.7;
       puff(o.ix + Math.cos(a) * d, 2 + r() * 6, o.iy + Math.sin(a) * d, 0.72 + r() * 0.26, new THREE.Vector3(Math.cos(a) * 2 + 1.2, 4 + r() * 7, Math.sin(a) * 2 - 0.5), r() * 400, 0.6 + r() * 0.9, 2 + r() * 2.5);
     }
     if (mega) {
       // A column and a spreading cap of dust and smoke, and a wall of dust thrown up as the wave crosses the city.
-      for (let i = 0; i < 40; i++) puff(o.ix + (r() - 0.5) * 30, 10 + i * 4, o.iy + (r() - 0.5) * 30, 0.55 + r() * 0.25, new THREE.Vector3(0.5, 10 + r() * 6, 0), 300 + i * 40, 1.6, 10 + r() * 6);
-      for (let i = 0; i < 60; i++) {
+      // The atomic bomb: the same shape, nearly three times the size: the mushroom cloud.
+      const big = w.nuke ? 2.6 : 1;
+      for (let i = 0; i < (w.nuke ? 70 : 40); i++) puff(o.ix + (r() - 0.5) * 30 * big, 10 + i * 4 * big * (w.nuke ? 0.6 : 1), o.iy + (r() - 0.5) * 30 * big, 0.55 + r() * 0.25, new THREE.Vector3(0.5, 10 + r() * 6, 0), 300 + i * 40, 1.6, (10 + r() * 6) * big);
+      for (let i = 0; i < (w.nuke ? 110 : 60); i++) {
         const a = r() * Math.PI * 2;
         const d = 30 + r() * 110;
-        puff(o.ix + Math.cos(a) * d * 0.4, 150 + r() * 60, o.iy + Math.sin(a) * d * 0.4, 0.45 + r() * 0.3, new THREE.Vector3(Math.cos(a) * 6, 3 + r() * 4, Math.sin(a) * 6), 1500 + r() * 1500, 2.2, 18 + r() * 10);
+        puff(o.ix + Math.cos(a) * d * 0.4 * big, (150 + r() * 60) * big, o.iy + Math.sin(a) * d * 0.4 * big, 0.45 + r() * 0.3, new THREE.Vector3(Math.cos(a) * 6 * big, 3 + r() * 4, Math.sin(a) * 6 * big), 1500 + r() * 1500, 2.2, (18 + r() * 10) * big);
       }
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < (w.nuke ? 160 : 90); i++) {
         const a = r() * Math.PI * 2;
-        const d = 40 + r() * 260;
-        puff(o.ix + Math.cos(a) * d, 3, o.iy + Math.sin(a) * d, 0.7 + r() * 0.2, new THREE.Vector3(Math.cos(a) * 3, 2 + r() * 3, Math.sin(a) * 3), (d / 160) * 1000 + r() * 300, 1.4, 8 + r() * 6);
+        const d = (40 + r() * 260) * big;
+        puff(o.ix + Math.cos(a) * d, 3, o.iy + Math.sin(a) * d, 0.7 + r() * 0.2, new THREE.Vector3(Math.cos(a) * 3, 2 + r() * 3, Math.sin(a) * 3), (d / (160 * big)) * 1000 + r() * 300, 1.4, (8 + r() * 6) * big);
       }
     }
     // Dark smoke from whatever else went off.

@@ -1137,3 +1137,64 @@ button.explored:hover { color: var(--text-1); border-color: var(--text-3); }
 .set-switch:disabled { opacity: 0.45; cursor: not-allowed; }
 .jev-needs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .jev-needs .note-act { margin-left: 0; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--critical); background: transparent; color: var(--critical); font-family: inherit; font-weight: 600; font-size: 12px; cursor: pointer; }
+
+/* ---------------------------------------------------------------- the atomic bomb */
+/* The special slot when it holds the atomic bomb: a sealed, hazard-striped card. */
+.options .special-row button.special.nuke { background: repeating-linear-gradient(135deg, rgba(200, 55, 43, 0.06) 0 8px, rgba(0, 0, 0, 0) 8px 16px), var(--panel-2); }
+.options .special-row button.special.nuke.locked span { color: #8c2f22; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; }
+/* The President's order: a paper dossier over a dark room. */
+.nuke-auth { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at center, rgba(40, 18, 12, 0.6), rgba(8, 6, 5, 0.9)); animation: fade 0.5s ease; }
+.nuke-dossier { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px 24px 18px; border-radius: 6px; color: #1c1a17; background: linear-gradient(#f6f1e5, #ece4d2); border: 1px solid #c7bfaf; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7), inset 0 0 0 6px rgba(140, 47, 34, 0.06); animation: nuke-in 0.6s cubic-bezier(0.2, 1.2, 0.4, 1); }
+@keyframes nuke-in { from { transform: translateY(18px) rotate(-1.5deg); opacity: 0; } }
+.nuke-head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; border-bottom: 1px dashed rgba(140, 47, 34, 0.4); }
+.nuke-class { align-self: flex-start; padding: 3px 8px; border: 2px solid #c8372b; border-radius: 3px; font: 700 10.5px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #c8372b; transform: rotate(-2deg); }
+.nuke-head h2 { margin: 6px 0 0; font: 600 28px/1.1 'Playfair Display', serif; letter-spacing: -0.01em; }
+.nuke-head p { margin: 0; font-size: 13px; color: #56514a; }
+.nuke-transcript { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; min-height: 60px; }
+.nuke-line { display: grid; grid-template-columns: 110px 1fr; gap: 10px; font-size: 14px; line-height: 1.4; animation: fade 0.35s ease; }
+.nuke-line b { font: 600 10.5px/1.9 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #6f685d; }
+.nuke-line.president b { color: #1d3f72; }
+.nuke-line.president span { font-family: 'Playfair Display', serif; font-size: 16px; }
+.nuke-line.jev b { color: #2a6bc4; }
+.nuke-line.jev span { font-family: var(--mono); font-size: 13px; }
+.nuke-skip { align-self: flex-end; border: 0; background: none; font: 500 11px var(--mono); color: #6f685d; cursor: pointer; text-decoration: underline; }
+.nuke-stage { padding: 12px 0 4px; border-top: 1px dashed rgba(140, 47, 34, 0.4); display: flex; flex-direction: column; gap: 12px; }
+.biscuit { position: relative; height: 92px; border-radius: 8px; cursor: pointer; user-select: none; outline: none; }
+.biscuit:focus-visible { box-shadow: 0 0 0 3px rgba(200, 55, 43, 0.4); }
+.biscuit-card { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 18px; border-radius: 8px; background: #fbfaf6; border: 1px solid #c7bfaf; }
+.biscuit-card .k { font: 500 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: #6f685d; }
+.biscuit-card .code { font: 600 19px var(--mono); letter-spacing: 0.06em; }
+.biscuit-seal { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: repeating-linear-gradient(135deg, #c8372b 0 10px, #a72c22 10px 20px); color: #fbfaf6; font: 600 12px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); transition: transform 0.8s cubic-bezier(0.5, 0, 0.7, 0.4), opacity 0.8s ease; transform-origin: 100% 0; }
+.biscuit.sealed:hover .biscuit-seal { transform: rotate(-1.5deg); }
+.biscuit.open .biscuit-seal { transform: translate(40px, -30px) rotate(28deg); opacity: 0; pointer-events: none; }
+.nuke-challenge p, .nuke-keys p { margin: 0; font-size: 13.5px; }
+.nuke-codes { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.nuke-codes button { padding: 10px 12px; border-radius: 8px; border: 1px solid #c7bfaf; background: #fbfaf6; font: 600 14px var(--mono); letter-spacing: 0.05em; text-align: left; cursor: pointer; color: #1c1a17; }
+.nuke-codes button:hover { border-color: #c8372b; background: #fff6f2; }
+.nuke-wrong { color: #c8372b; font-size: 13px; animation: shake 0.4s ease; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.nuke-key { position: relative; overflow: hidden; width: 100%; margin-top: 8px; padding: 16px; border-radius: 10px; border: 2px solid #1c1a17; background: #1c1a17; color: #fbfaf6; font: 600 14px var(--sans); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 14px; touch-action: none; user-select: none; }
+.nuke-key .keys { display: flex; gap: 10px; font-size: 22px; }
+.nuke-key .keys i { display: inline-block; font-style: normal; transition: transform 0.05s linear; }
+.nuke-key .fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); background: rgba(200, 55, 43, 0.55); z-index: 0; }
+.nuke-key > span:not(.fill) { position: relative; z-index: 1; }
+.nuke-done { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.nuke-stamp { padding: 6px 18px; border: 4px double #c8372b; border-radius: 6px; color: #c8372b; font: 700 26px var(--mono); letter-spacing: 0.18em; text-transform: uppercase; transform: rotate(-6deg); animation: nuke-stamp 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; mix-blend-mode: multiply; }
+@keyframes nuke-stamp { from { transform: scale(2.4) rotate(-12deg); opacity: 0; } }
+.nuke-weapon { display: flex; align-items: center; gap: 10px; font-size: 13.5px; text-align: left; }
+.nuke-cancel { display: block; margin: 12px auto 0; border: 0; background: none; color: #56514a; font: 500 12.5px var(--sans); cursor: pointer; text-decoration: underline; }
+/* The film: a full-screen canvas over everything, with captions and a skip. */
+.nuke-film { position: fixed; inset: 0; z-index: 70; pointer-events: auto; }
+.nuke-film canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.nuke-cap { position: absolute; left: 50%; bottom: calc(min(10vh, 70px) + 18px); transform: translateX(-50%); width: min(720px, calc(100% - 32px)); padding: 10px 16px; border-radius: 10px; background: rgba(14, 12, 10, 0.62); backdrop-filter: blur(3px); display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; color: #f3eee4; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); animation: fade 0.3s ease; pointer-events: none; }
+.nuke-cap b { font: 600 10.5px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #e8b66a; }
+.nuke-cap span { font: 500 clamp(15px, 2.2vw, 21px)/1.35 var(--sans); }
+.nuke-cap.copilot span, .nuke-cap.jev span { font-family: 'Playfair Display', serif; font-size: clamp(17px, 2.6vw, 26px); }
+.nuke-cap.jev span { font-family: var(--mono); font-size: clamp(14px, 1.9vw, 18px); }
+.nuke-cap.copilot, .nuke-cap.jev { background: rgba(14, 12, 10, 0.82); }
+.nuke-film-skip { position: absolute; right: 16px; top: calc(min(10vh, 70px) + 12px); padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(243, 238, 228, 0.4); background: rgba(14, 12, 10, 0.5); color: #f3eee4; font: 500 12px var(--mono); letter-spacing: 0.06em; cursor: pointer; }
+.nuke-film-skip:hover { background: rgba(14, 12, 10, 0.8); }
+@media (max-width: 560px) {
+  .nuke-line { grid-template-columns: 1fr; gap: 0; }
+  .nuke-head h2 { font-size: 23px; }
+}

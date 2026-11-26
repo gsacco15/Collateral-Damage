@@ -270,7 +270,8 @@ export class MapView {
     const o = f.outcome;
     // The crater: a pinhole from the blades, a punched hole from the spear, a huge deep pit from the bunker buster.
     const cw = weapon(this.fx?.plan.weapon ?? f.plan.weapon);
-    const crater = o ? { x: o.ix, y: o.iy, r: cw.id === 'blades' ? 0.4 : cw.id === 'spear' ? 1.3 : cw.deep ? cw.blast * 0.55 : cw.blast * 0.35, deep: !!cw.deep } : null;
+    // The atomic bomb's airbursts leave no crater; its ground burst a wide one.
+    const crater = o && !(cw.nuke && f.plan.fuze !== 'instant') ? { x: o.ix, y: o.iy, r: cw.nuke ? 45 : cw.id === 'blades' ? 0.4 : cw.id === 'spear' ? 1.3 : cw.deep ? cw.blast * 0.55 : cw.blast * 0.35, deep: !!cw.deep } : null;
     const blast = o ? { x: o.ix, y: o.iy, r: weapon(this.fx?.plan.weapon ?? f.plan.weapon).blast } : null;
     return { hour: f.plan.hour, pop: f.pop, damaged, crater, blast, view, scale };
   }
@@ -865,7 +866,9 @@ export class MapView {
       // The spear and the blades: nothing burns, so no column of smoke.
       this.smoke = w.kinetic ? null : { x: o.ix, y: o.iy, born: this.time, dark: o.secondary.length ? 1 : 0.55 };
       const mega = !!w.mega;
-      this.shake = mega ? 3 : w.id === 'blades' ? 0 : w.id === 'spear' ? 0.7 : w.deep ? 1.9 : Math.min(1.4, 0.25 + w.blast / 18); // a small bomb nudges the table; a big one rattles it; the biggest shakes the whole room
+      // The atomic bomb: everything the MOAB does, nearly three times as far.
+      const big = w.nuke ? 2.8 : 1;
+      this.shake = w.nuke ? 5 : mega ? 3 : w.id === 'blades' ? 0 : w.id === 'spear' ? 0.7 : w.deep ? 1.9 : Math.min(1.4, 0.25 + w.blast / 18); // a small bomb nudges the table; a big one rattles it; the biggest shakes the whole room
       const e = effect(fx.plan, structureAt(this.world, o.ix, o.iy));
       const n = w.id === 'blades' ? 0 : w.id === 'spear' ? 80 : Math.min(700, 40 + Math.round(w.blast ** 1.45 * 1.6));
       // The spear throws metal sparks and splinters; the bunker buster, earth and broken concrete.
@@ -878,13 +881,13 @@ export class MapView {
         const vz = w.deep ? 30 + r() * 45 : w.id === 'spear' ? 4 + r() * 8 : 10 + r() * 22;
         fx.scraps.push({ x: o.ix, y: o.iy, z: 0, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, vz, rot: r() * 6, vr: (r() - 0.5) * 18, size: w.deep ? 1 + r() * 3 : 0.6 + r() * 1.8, color: cols[Math.floor(r() * cols.length)] });
       }
-      const puffs = mega ? 90 : w.id === 'blades' ? 2 : w.id === 'spear' ? 6 : w.deep ? 60 : 8 + Math.round(w.blast ** 1.45 * 0.35);
+      const puffs = w.nuke ? 240 : mega ? 90 : w.id === 'blades' ? 2 : w.id === 'spear' ? 6 : w.deep ? 60 : 8 + Math.round(w.blast ** 1.45 * 0.35);
       for (let i = 0; i < puffs; i++) {
         const a = r() * Math.PI * 2;
         // The biggest raises a wall of dust and smoke over hundreds of metres, rolling in after the fireball.
-        const d = mega ? Math.sqrt(r()) * 190 : r() * w.blast * 0.9;
+        const d = mega ? Math.sqrt(r()) * 190 * big : r() * w.blast * 0.9;
         const grow = mega ? 18 + r() * 26 : (3 + r() * 5) * Math.sqrt(w.blast / 10);
-        fx.puffs.push({ x: o.ix + Math.cos(a) * d, y: o.iy + Math.sin(a) * d, r: mega ? 8 : 2 + r() * 3, grow, life: mega ? -0.9 - (d / 190) * 1.6 - r() * 0.5 : -0.35 - r() * 0.35, seed: r() * 1000, dark: mega ? 0.3 + r() * 0.6 : r() });
+        fx.puffs.push({ x: o.ix + Math.cos(a) * d, y: o.iy + Math.sin(a) * d, r: mega ? 8 * big : 2 + r() * 3, grow: grow * big, life: mega ? -0.9 - (d / (190 * big)) * 1.6 - r() * 0.5 : -0.35 - r() * 0.35, seed: r() * 1000, dark: mega ? 0.3 + r() * 0.6 : r() });
       }
       // Secondary fires: dark smoke over whatever else went off.
       for (const id of o.damaged) {
@@ -901,7 +904,7 @@ export class MapView {
         const sz = Math.sqrt(b.area);
         // With hundreds down at once, fewer puffs each; they fall as the pressure wave reaches them.
         const many = o.damaged.length > 40;
-        const late = mega ? Math.hypot(b.cx - o.ix, b.cy - o.iy) / 160 : 0;
+        const late = mega ? Math.hypot(b.cx - o.ix, b.cy - o.iy) / (160 * big) : 0;
         const n = many ? 2 : b.id === tid ? 10 : 7;
         for (let i = 0; i < n; i++) fx.puffs.push({ x: b.cx + (r() - 0.5) * sz, y: b.cy + (r() - 0.5) * sz, r: 3, grow: 5 + r() * 4, life: -0.05 - late - r() * 0.5, seed: r() * 1000, dark: 0.05 + r() * 0.2 });
         for (let i = 0; i < (many ? 3 : 18); i++) {
@@ -946,7 +949,9 @@ export class MapView {
     for (const p of fx.puffs) p.life += dt;
     if (fx.impacted && weapon(fx.plan.weapon).mega) {
       const since = fx.t - fx.impactAt;
-      if (since < 4.5) this.shake = Math.max(this.shake, 1.6 * (1 - since / 4.5));
+      const nuke = !!weapon(fx.plan.weapon).nuke;
+      const long = nuke ? 7 : 4.5;
+      if (since < long) this.shake = Math.max(this.shake, (nuke ? 2.6 : 1.6) * (1 - since / long));
     }
     if (fx.impacted && fx.t > fx.impactAt + 7) {
       fx.puffs = fx.puffs.filter((p) => p.life < 9);
@@ -1041,14 +1046,15 @@ export class MapView {
     const uy = -Math.cos(h);
     const fly = 180;
     const planeT = t / fx.impactAt;
-    if (planeT < 2.4) {
+    const shown = !weapon(plan.weapon).nuke; // the atomic bomb's flight is the cinematic's, not the map's
+    if (shown && planeT < 2.4) {
       const along = (planeT - 0.72) * fly;
       drawTrack(g, plan, px, this.world, this.time, true);
       // The shadow sweeps across the rooftops ahead of the plane, which flies high above it.
       paperPlane(g, o.ix + ux * along + 30, o.iy + uy * along + 38, h, 12, true);
       paperPlane(g, o.ix + ux * along, o.iy + uy * along, h, 12, false);
     }
-    if (!fx.impacted && planeT > 0.2) {
+    if (shown && !fx.impacted && planeT > 0.2) {
       const k = (planeT - 0.2) / 0.8;
       const along = -(1 - k) * fly * 0.4;
       const alt = (1 - k * k) * 26;
@@ -1246,13 +1252,16 @@ export class MapView {
     // Size grows faster than the blast radius, so the difference between bombs is plain to see:
     // the 2,000-lb bomb is a wide, long fireball; the smallest barely more than a flash.
     const mega = !!weapon(plan.weapon).mega;
+    const nuke = !!weapon(plan.weapon).nuke;
     // The biggest gets its own, slower burst: a fireball hundreds of metres across, and a pressure wave you can watch cross the city.
-    const size = mega ? 190 : 13 * (weapon(plan.weapon).blast / 13) ** 1.45;
-    const lasts = mega ? 3.2 : 0.9 + size / 40;
-    const ringT = mega ? 5.5 : lasts + 0.4;
-    if (fx.impacted && mega && since < 0.5) {
+    // The atomic bomb: a fireball half the city across, and a pressure wave that rolls out past its edges.
+    const size = nuke ? 420 : mega ? 190 : 13 * (weapon(plan.weapon).blast / 13) ** 1.45;
+    const lasts = nuke ? 6 : mega ? 3.2 : 0.9 + size / 40;
+    const ringT = nuke ? 9 : mega ? 5.5 : lasts + 0.4;
+    const flashT = nuke ? 1.6 : 0.5;
+    if (fx.impacted && mega && since < flashT) {
       // A white flash that fills the whole view for an instant.
-      g.fillStyle = `rgba(255,252,240,${0.85 * (1 - since / 0.5)})`;
+      g.fillStyle = `rgba(255,252,240,${0.85 * (1 - since / flashT)})`;
       g.fillRect(o.ix - 3000, o.iy - 3000, 6000, 6000);
     }
     if (fx.impacted && since < ringT && !weapon(plan.weapon).kinetic) {
@@ -1549,7 +1558,7 @@ function drawAim(g: CanvasRenderingContext2D, x: number, y: number, px: number, 
     g.strokeRect(x - q * 0.2, y - q * 0.2, q * 0.4, q * 0.4);
     return;
   }
-  if (wid === 'moab') {
+  if (wid === 'moab' || wid === 'atomic') {
     // Two wide rings and a hatched band: a sight for something enormous.
     g.beginPath();
     g.arc(x, y, r * 1.1, 0, Math.PI * 2);

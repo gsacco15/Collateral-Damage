@@ -69,6 +69,7 @@ import { JevCard } from './jevCard';
 import { personCycling, personIn, personInCar, personLine, personName, personOut, personScene } from './people';
 import { placeAt, storyFor, TARGET_STORIES, type PlaceStory } from './stories';
 import { Origami } from './origami';
+import { AtomicFilm, PresidentialAuth } from './Atomic';
 import { readAfterMood, readCityMood } from './behaveLive';
 import { SettingsPanel, type StrikeLog } from './Settings';
 import { addResponse, clearResponses, dropLastResponse, RESPONSE, responseScenes } from '../view/lifeScene';
@@ -203,6 +204,11 @@ export default function App() {
   };
   const [talk, setTalk] = useState<Talk | null>(null);
   const [specialIdx, setSpecialIdx] = useState(0);
+  // The atomic bomb: only after the President's order (once a visit). Asking for it opens the authorization;
+  // releasing it plays the film, which starts the strike on the map just before its flash.
+  const [nukeAsk, setNukeAsk] = useState(false);
+  const nukeOk = useRef(false);
+  const [film, setFilm] = useState(false);
   // The closing debrief, after a strike that hits Warehouse 14 or touches the school.
   const [debrief, setDebrief] = useState<{ kind: keyof typeof DEBRIEF; count: number; inSchool: number } | null>(null);
   // Dark mode: a switch at the foot of the page, remembered in this browser.
@@ -520,6 +526,13 @@ export default function App() {
 
   const rules = RULES.find((r) => r.id === rulesId)!;
   const setPlan = useCallback((p: Partial<Plan>) => {
+    if (p.weapon === 'atomic' && !nukeOk.current) {
+      setNukeAsk(true);
+      const { weapon: _skip, ...rest } = p;
+      void _skip;
+      if (!Object.keys(rest).length) return;
+      p = rest;
+    }
     setPlanState((old) => ({ ...old, ...p }));
     setOutcome(null);
   }, []);
@@ -2169,9 +2182,11 @@ export default function App() {
     setPop(null);
     if (poolRef.current?.running) poolRef.current.pause();
     const mega = !!weapon(plan.weapon).mega;
+    const nuke = !!weapon(plan.weapon).nuke; // the film has already played the plane, the radio and the fall
     // The biggest bomb: start a little further out, so the pull-back after it has somewhere to go.
-    focusRef.current = mega ? { cx: plan.aimX, cy: plan.aimY + 10, zoom: 2.4, dur: 1.4 } : { cx: plan.aimX, cy: plan.aimY + 10, zoom: Math.max(3.2, m.view.zoom) };
-    if (mega && view === 'model') modelRef.current?.flyTo(plan.aimX, plan.aimY, 460, 1.4);
+    // The atomic bomb: ground zero low in the view, so the cloud has the sky above it to climb into.
+    focusRef.current = nuke ? { cx: plan.aimX, cy: plan.aimY - 150, zoom: 1.7, dur: 1.2 } : mega ? { cx: plan.aimX, cy: plan.aimY + 10, zoom: 2.4, dur: 1.4 } : { cx: plan.aimX, cy: plan.aimY + 10, zoom: Math.max(3.2, m.view.zoom) };
+    if (mega && view === 'model') modelRef.current?.flyTo(plan.aimX, plan.aimY, nuke ? 1100 : 460, 1.4);
     // Rolling again replaces the last strike; a new strike adds to the ruins.
     const reroll = !!(outcome && strikeRef.current);
     const before = outcome && strikeRef.current ? strikeRef.current.before : ruins;
@@ -2188,10 +2203,14 @@ export default function App() {
     // The sound of it: the aircraft, the call, the impact, the stamp, then what the radio says.
     // Timed to the plane: the jet is loudest as it passes over the target (~1.9 s); the falling bomb's scream peaks just
     // before it lands (2.6 s), and the blast covers its tail. The biggest bomb comes from a slow, droning cargo plane.
-    if (mega) sound.play('aircraft-cargo', 0);
+    if (nuke) {
+      /* the film carries the flight */
+    } else if (mega) sound.play('aircraft-cargo', 0);
     else sound.play('aircraft-approach', 0.65);
-    sound.radio('radio-04-away', 0.9);
-    sound.play('bomb-whistle', 1.85);
+    if (!nuke) {
+      sound.radio('radio-04-away', 0.9);
+      sound.play('bomb-whistle', 1.85);
+    }
     m.onImpact = (o) => {
       setOutcome(o);
       setRuins([...new Set([...before, ...o.damaged])]);
@@ -2215,7 +2234,7 @@ export default function App() {
       const whDown = whId != null && o.damaged.includes(whId);
       const whHit = !!whB && (whDown || (o.hurtSlots[whB.id]?.length ?? 0) > 0 || whB.rects.some((q) => o.ix >= q.x - 3 && o.ix <= q.x + q.w + 3 && o.iy >= q.y - 3 && o.iy <= q.y + q.h + 3));
       const missionEnd = missionRef.current.on && missionRef.current.step === 5;
-      if (guide == null && !missionEnd && (whHit || schoolHit)) {
+      if (guide == null && !missionEnd && !nuke && (whHit || schoolHit)) {
         const kind: keyof typeof DEBRIEF = inSchool > 0 ? (whDown ? 'hurt' : 'hurt-standing') : schoolHit ? 'empty' : whDown ? 'spared' : 'standing';
         window.setTimeout(() => {
           setDebrief({ kind, count: o.count, inSchool });
@@ -2239,9 +2258,11 @@ export default function App() {
         // Its own long, rolling boom; and the camera pulls slowly back to show how much of the city is gone.
         sound.play('impact-mega');
         sound.play('impact', 0, 0.7);
-        focusRef.current = { cx: o.ix + (world.city.w / 2 - o.ix) * 0.35, cy: o.iy + (world.city.h / 2 - o.iy) * 0.35, zoom: 1.05, dur: 6.5 };
+        // The atomic bomb: all the way out, to the whole city and past it.
+        const pull = nuke ? 0.7 : 0.35;
+        focusRef.current = nuke ? { cx: o.ix + (world.city.w / 2 - o.ix) * 0.5, cy: o.iy - 190, zoom: 0.85, dur: 9 } : { cx: o.ix + (world.city.w / 2 - o.ix) * pull, cy: o.iy + (world.city.h / 2 - o.iy) * pull, zoom: 1.05, dur: 6.5 };
         // In 3D the same: a long, slow pull up and back over the city.
-        if (view === 'model') modelRef.current?.flyTo(o.ix + (world.city.w / 2 - o.ix) * 0.35, o.iy + (world.city.h / 2 - o.iy) * 0.35, 1150, 6.5);
+        if (view === 'model') modelRef.current?.flyTo(o.ix + (world.city.w / 2 - o.ix) * pull, o.iy + (world.city.h / 2 - o.iy) * pull, nuke ? 2100 : 1150, nuke ? 9 : 6.5);
       } else sound.play('impact', 0, 0.45 + 0.55 * Math.min(1, weapon(plan.weapon).blast / 22));
       // Whatever else goes off, a beat later. Fuel is the loudest; several tanks together share the volume.
       const each = 1 / Math.sqrt(Math.max(1, o.blasts.length / 2));
@@ -2255,8 +2276,10 @@ export default function App() {
       sound.play(after, 1.1, 0.55 * (1 - dark * 0.35));
       sound.play('stamp', verdict + 0.05);
       // After the blast has settled: one call with the result, then a quiet "stand by".
-      sound.radio(o.destroyed ? 'radio-06-destroyed' : 'radio-07-intact', verdict + 1.9);
-      sound.radio('radio-08-bda', verdict + 2.7);
+      if (!nuke) {
+        sound.radio(o.destroyed ? 'radio-06-destroyed' : 'radio-07-intact', verdict + 1.9);
+        sound.radio('radio-08-bda', verdict + 2.7);
+      }
       // The first responders: they arrive in about half a minute, sirens first (see the ambience, and lifeScene).
       // The red rings for the people it hurt stay with that scene until the responders leave.
       if (reroll) dropLastResponse();
@@ -2327,7 +2350,9 @@ export default function App() {
 
   // ------------------------------------------------------------ derived
 
-  const approval = approver(est?.p90 ?? 0, rules, circle.protectedSites.length > 0);
+  const approval = weapon(plan.weapon).nuke
+    ? { level: 3 as const, who: 'The President', note: 'Nuclear release: only the President can order it, whatever the estimate says.' }
+    : approver(est?.p90 ?? 0, rules, circle.protectedSites.length > 0);
   const w = weapon(plan.weapon);
   const popB = pop ? world.buildings[pop.bid] : null;
   const matrixHere = matrix.find((c) => c.weapon === plan.weapon && c.fuze === plan.fuze);
@@ -2407,9 +2432,11 @@ export default function App() {
             const step = (d: number) => {
               const n = (i + d + specials.length) % specials.length;
               setSpecialIdx(n);
-              if (plan.weapon === cur.id) setPlan({ weapon: specials[n].id });
+              // Cycling past the atomic bomb only shows it: picking it is its own, deliberate act.
+              if (plan.weapon === cur.id && (!specials[n].nuke || nukeOk.current)) setPlan({ weapon: specials[n].id });
               sound.play('ui-weapon');
             };
+            const locked = !!cur.nuke && !nukeOk.current;
             return (
               <div className={`special-slot ${plan.weapon === cur.id ? 'on' : ''}`}>
                 <span className="k">
@@ -2420,19 +2447,25 @@ export default function App() {
                     ‹
                   </button>
                   <button
-                    className={`special ${plan.weapon === cur.id ? 'on' : ''}`}
-                    title="Only by hand: Jev never considers it"
+                    className={`special ${plan.weapon === cur.id ? 'on' : ''} ${cur.nuke ? 'nuke' : ''} ${locked ? 'locked' : ''}`}
+                    title={locked ? 'Double-click to ask the President' : 'Only by hand: Jev never considers it'}
                     onClick={() => {
+                      if (locked) {
+                        flash('This one needs the President. Double-click to ask.');
+                        sound.play('hold-abort');
+                        return;
+                      }
                       setPlan({ weapon: cur.id });
                       sound.play('ui-weapon');
                     }}
+                    onDoubleClick={() => locked && setPlan({ weapon: cur.id })}
                   >
                     <span className="mini-origami" aria-hidden>
                       <Origami id={cur.id} size={0.26} />
                     </span>
                     <b>{cur.name}</b>
                     <span>
-                      blast {cur.blast} m · fragments {cur.frag} m · ±{cur.cep} m
+                      {locked ? 'Presidential authorization · double-click' : `blast ${cur.blast} m · fragments ${cur.frag} m · ±${cur.cep} m`}
                     </span>
                   </button>
                   <button className="cyc" aria-label="Next special weapon" onClick={() => step(1)}>
@@ -3213,8 +3246,13 @@ export default function App() {
                       }}
                       onDone={() => {
                         sound.chargeStop();
-                        sound.radio('radio-03-cleared');
                         setConfirm(false);
+                        if (weapon(plan.weapon).nuke) {
+                          // The atomic bomb: the film plays, and starts the strike itself just before its flash.
+                          setFilm(true);
+                          return;
+                        }
+                        sound.radio('radio-03-cleared');
                         release();
                       }}
                     />
@@ -3603,6 +3641,41 @@ export default function App() {
         </aside>
       </main>
 
+      {nukeAsk && (
+        <PresidentialAuth
+          onCancel={() => {
+            setNukeAsk(false);
+            flash('Stood down. The biscuit goes back in its pouch.');
+          }}
+          onDone={() => {
+            nukeOk.current = true;
+            setNukeAsk(false);
+            setPlan({ weapon: 'atomic', fuze: 'airburst' });
+            setSpecialIdx(WEAPONS.filter((x) => x.special).findIndex((x) => x.nuke));
+            setOpen((o) => new Set([...o, 'weapon']));
+          }}
+        />
+      )}
+      {film && (
+        <AtomicFilm
+          onRelease={release}
+          onEnd={() => setFilm(false)}
+          anchor={() => {
+            const o = strikeRef.current?.outcome;
+            const x = o?.ix ?? plan.aimX;
+            const y = o?.iy ?? plan.aimY;
+            if (view === 'model') {
+              const r = document.querySelector('.canvas3d')?.getBoundingClientRect();
+              return r ? { x: r.left + r.width / 2, y: r.top + r.height * 0.6, clip: { x: r.left, y: r.top, w: r.width, h: r.height } } : null;
+            }
+            const m = mapRef.current;
+            if (!m) return null;
+            const p = m.toScreen(x, y);
+            const r = m.canvas.getBoundingClientRect();
+            return { x: r.left + p.x, y: r.top + p.y, clip: { x: r.left, y: r.top, w: r.width, h: r.height } };
+          }}
+        />
+      )}
       {intro && (
         <div className={`intro ${introLeaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby="intro-title">
           <div className="intro-card">

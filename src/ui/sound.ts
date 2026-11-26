@@ -366,6 +366,61 @@ class SoundEngine {
     src.start(at + 0.14);
   }
 
+  /** The sounds of a staged scene (the atomic bomb's): stopped together if it's skipped. */
+  private scene = new Set<{ src: AudioBufferSourceNode; gain: GainNode }>();
+  /**
+   * Play a file under audio/ as part of a scene: a spoken line (through the radio's band-pass if `radio`) or an effect.
+   * Resolves with its length in seconds, or 0 if it isn't recorded yet, so the scene can fall back on its caption.
+   */
+  async sceneLine(name: string, o: { radio?: boolean; volume?: number; loop?: boolean; effect?: boolean; fadeIn?: number } = {}): Promise<number> {
+    if (!this.enabled) return 0;
+    this.ensure();
+    const ctx = this.ctx!;
+    const buf = await this.load(name);
+    if (!buf || !this.enabled) return 0;
+    const g = ctx.createGain();
+    const vol = o.volume ?? 1;
+    g.gain.value = o.fadeIn ? 0 : vol;
+    if (o.fadeIn) g.gain.setTargetAtTime(vol, ctx.currentTime, o.fadeIn / 3);
+    let out: AudioNode = g;
+    if (o.radio) {
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 380;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2800;
+      g.connect(hp).connect(lp);
+      out = lp;
+      this.play('radio-static');
+    }
+    out.connect(o.effect ? this.buses.effects! : this.buses.voices!);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = !!o.loop;
+    src.connect(g);
+    const n = { src, gain: g };
+    this.scene.add(n);
+    src.onended = () => this.scene.delete(n);
+    src.start(ctx.currentTime + (o.radio ? 0.12 : 0));
+    return buf.duration;
+  }
+  /** Fade out and stop everything the scene started. */
+  stopScene(fade = 0.4) {
+    const ctx = this.ctx;
+    for (const n of this.scene) {
+      try {
+        if (ctx) {
+          n.gain.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
+          n.src.stop(ctx.currentTime + fade);
+        } else n.src.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.scene.clear();
+  }
+
   /** The narrator: one line at a time. */
   async voice(n: number) {
     return this.narrate(`voice/guide-${String(n).padStart(2, '0')}`);
