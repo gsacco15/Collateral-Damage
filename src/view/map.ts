@@ -260,6 +260,10 @@ export class MapView {
     }
     for (const c of this.crowd.cars) c.hurt = false;
   }
+  /** The whole city as drawn for panning (2 px a metre, 40 m of margin): the atomic film's view from the plane. */
+  snapshot() {
+    return this.worldCache.width > 1 ? { canvas: this.worldCache, x0: -40, y0: -40, scale: WORLD_SCALE } : null;
+  }
   strikeTime() {
     return this.fx ? this.fx.t : null;
   }

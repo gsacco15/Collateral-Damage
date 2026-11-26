@@ -2256,8 +2256,9 @@ export default function App() {
       // The boom follows the bomb: the 2,000-lb shakes the room, the smallest is a hard crack.
       if (mega) {
         // Its own long, rolling boom; and the camera pulls slowly back to show how much of the city is gone.
-        sound.play('impact-mega');
-        sound.play('impact', 0, 0.7);
+        // The atomic bomb's great boom has already played in the film, when the shock wave reached the plane.
+        if (!nuke) sound.play('impact-mega');
+        sound.play('impact', 0, nuke ? 0.5 : 0.7);
         // The atomic bomb: all the way out, to the whole city and past it.
         const pull = nuke ? 0.7 : 0.35;
         focusRef.current = nuke ? { cx: o.ix + (world.city.w / 2 - o.ix) * 0.5, cy: o.iy - 190, zoom: 0.85, dur: 9 } : { cx: o.ix + (world.city.w / 2 - o.ix) * pull, cy: o.iy + (world.city.h / 2 - o.iy) * pull, zoom: 1.05, dur: 6.5 };
@@ -3660,6 +3661,8 @@ export default function App() {
         <AtomicFilm
           onRelease={release}
           onEnd={() => setFilm(false)}
+          snapshot={() => mapRef.current?.snapshot() ?? null}
+          aim={{ x: plan.aimX, y: plan.aimY, name: targetOf(world, plan.target).name }}
           anchor={() => {
             const o = strikeRef.current?.outcome;
             const x = o?.ix ?? plan.aimX;
